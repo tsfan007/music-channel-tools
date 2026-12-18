@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Upscaler — Free Browser Tool for Music Channel Creators</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --accent:#0a6cff; --border:#e2e2e0; --warnbg:#fff4d6; --warn:#7a5200; --errbg:#fdecea; --err:#b00020; --ok:#0a7a2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  header { background:#111; color:#fff; padding:14px 20px; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  header .sub { color:#bbb; font-size:13px; margin-left:10px; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:26px; margin:8px 0 6px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  p { margin:8px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; margin-top:16px; }
+  .btn { display:inline-block; border:0; border-radius:8px; padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:disabled { background:#c7c7c4; cursor:not-allowed; }
+  .btn.secondary { background:#ececea; color:var(--text); }
+  .btn + .btn { margin-left:8px; }
+  fieldset { border:1px solid var(--border); border-radius:8px; margin:12px 0; padding:12px 14px; }
+  legend { font-weight:600; padding:0 6px; }
+  label.opt { display:inline-block; margin:4px 14px 4px 0; }
+  .info { background:#f2f2f0; border-radius:8px; padding:10px 12px; font-size:14px; margin-top:12px; }
+  .info b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; }
+  .progress-wrap { margin-top:14px; display:none; }
+  .progress-wrap.show { display:block; }
+  .progress-bar { height:14px; background:#e8e8e6; border-radius:7px; overflow:hidden; }
+  .progress-fill { height:100%; width:0%; background:var(--accent); transition:width .2s; }
+  .progress-text { font-size:14px; margin-top:6px; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .error { background:var(--errbg); color:var(--err); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .error.show { display:block; }
+  .ok { background:#e6f4ea; color:var(--ok); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .ok.show { display:block; }
+  .hidden { display:none !important; }
+  .status { font-size:14px; margin-top:8px; }
+  .status .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#c7c7c4; margin-right:6px; }
+  .status.ready .dot { background:var(--ok); }
+  .status.loading .dot { background:#e8a100; }
+  .status.failed .dot { background:var(--err); }
+  footer { margin-top:36px; font-size:13px; color:var(--muted); }
+  footer a { color:var(--muted); }
+  video { width:100%; max-height:360px; background:#000; border-radius:8px; margin-top:12px; }
+</style>
+</head>
+<body>
+<header><a href="index.html">&larr; All tools</a><span class="sub">Free browser tools for music channel creators</span></header>
+<main>
+  <h1>Video Upscaler</h1>
+  <p>Upscale a video to 1080p, 1440p (2K), or 2160p (4K) using the lanczos scaling filter. Everything runs in your browser — the video is never uploaded anywhere.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Step 1 — Load the video engine</h2>
+    <p class="muted">The video engine (ffmpeg.wasm) downloads from a CDN the first time you use it — about 30&nbsp;MB — and then runs entirely on your device. It needs an internet connection for this one-time download.</p>
+    <button class="btn" id="loadEngineBtn" type="button">Load video engine</button>
+    <p class="status" id="engineStatus"><span class="dot"></span><span id="engineStatusText">Engine not loaded yet.</span></p>
+    <div class="error" id="engineError" role="alert"></div>
+
+    <h2>Step 2 — Choose a video</h2>
+    <input type="file" id="fileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled>
+    <div class="info hidden" id="fileInfo"><b>Selected video</b><span id="fileInfoText">—</span></div>
+    <video id="previewVideo" class="hidden" controls playsinline muted></video>
+    <p class="muted hidden" id="bigFileWarn">This file is large (over 200&nbsp;MB). Processing may be slow or run out of memory in the browser. Short clips work best.</p>
+
+    <h2>Step 3 — Choose the target resolution</h2>
+    <fieldset>
+      <legend>Output height (aspect ratio is kept)</legend>
+      <label class="opt"><input type="radio" name="target" value="1080" checked> 1080p (Full HD)</label>
+      <label class="opt"><input type="radio" name="target" value="1440"> 1440p (2K)</label>
+      <label class="opt"><input type="radio" name="target" value="2160"> 2160p (4K)</label>
+    </fieldset>
+    <p class="muted">Output is an MP4 file (H.264 video, original audio copied without re-encoding). Scaling uses the lanczos filter.</p>
+    <p class="muted hidden" id="alreadyHdWarn">Your video is already at or above the selected resolution. Upscaling it will make the file bigger without adding real detail.</p>
+
+    <button class="btn" id="startBtn" type="button" disabled>Upscale video</button>
+    <button class="btn secondary hidden" id="downloadBtn" type="button">Download upscaled MP4</button>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <p class="progress-text" id="progressText">Starting…</p>
+    </div>
+    <div class="error" id="errorBox" role="alert"></div>
+    <div class="ok" id="okBox"></div>
+  </div>
+
+  <div class="note"><strong>Honest limits.</strong> Processing runs entirely in your browser. Best for short clips; large or long videos can take a long time and use a lot of memory. Upscaling cannot add detail that is not in the source video — a low-quality source stays low-quality, just at a higher resolution. Output quality depends on the source video.</div>
+
+  <footer>
+    <p>100% client-side: your files never leave your device. No account, no upload, no watermark.</p>
+    <p><a href="index.html">All tools</a> &middot; <a href="https://tsfanatic.gumroad.com">Music Channel Packs on Gumroad</a></p>
+  </footer>
+</main>
+
+<script type="module">
+  // ffmpeg.wasm 0.12.x, pinned CDN versions. Single-threaded core (no SharedArrayBuffer,
+  // so it works on GitHub Pages, which cannot set COOP/COEP headers).
+  // NOTE: the core URLs below point at the ESM build (dist/esm), not the UMD build.
+  // The ffmpeg worker is a module worker, and module workers cannot run
+  // importScripts() on the UMD build — the worker falls back to a dynamic import,
+  // which only works with the ESM build. The ESM build is passed as a direct URL
+  // (not a blob URL): jsDelivr sends CORS headers, so the cross-origin module
+  // import and the WASM fetch both work.
+  import { FFmpeg } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/+esm';
+  import { fetchFile } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/+esm';
+
+  var CORE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js';
+  var WASM_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm';
+
+  var loadBtn = document.getElementById('loadEngineBtn');
+  var engineStatus = document.getElementById('engineStatus');
+  var engineStatusText = document.getElementById('engineStatusText');
+  var engineError = document.getElementById('engineError');
+  var fileInput = document.getElementById('fileInput');
+  var fileInfo = document.getElementById('fileInfo');
+  var fileInfoText = document.getElementById('fileInfoText');
+  var previewVideo = document.getElementById('previewVideo');
+  var bigFileWarn = document.getElementById('bigFileWarn');
+  var alreadyHdWarn = document.getElementById('alreadyHdWarn');
+  var startBtn = document.getElementById('startBtn');
+  var downloadBtn = document.getElementById('downloadBtn');
+  var progressWrap = document.getElementById('progressWrap');
+  var progressFill = document.getElementById('progressFill');
+  var progressText = document.getElementById('progressText');
+  var errorBox = document.getElementById('errorBox');
+  var okBox = document.getElementById('okBox');
+
+  var ffmpeg = null;
+  var engineReady = false;
+  var engineLoading = false;
+  var selectedFile = null;
+  var srcW = 0, srcH = 0, srcDuration = 0;
+  var outBlob = null, outName = '';
+  var previewUrl = null;
+  var startTime = 0;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+    okBox.classList.remove('show');
+  }
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.classList.remove('show');
+  }
+  function showOk(msg) {
+    okBox.textContent = msg;
+    okBox.classList.add('show');
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function fmtTime(sec) {
+    sec = Math.round(sec);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function setEngine(status, text) {
+    engineStatus.className = 'status ' + status;
+    engineStatusText.textContent = text;
+  }
+  function updateStartState() {
+    startBtn.disabled = !(engineReady && selectedFile && !engineLoading);
+  }
+  function checkHdWarn() {
+    var target = parseInt(document.querySelector('input[name="target"]:checked').value, 10);
+    alreadyHdWarn.classList.toggle('hidden', !(srcH > 0 && srcH >= target));
+  }
+
+  loadBtn.addEventListener('click', async function () {
+    if (engineReady || engineLoading) return;
+    engineLoading = true;
+    loadBtn.disabled = true;
+    setEngine('loading', 'Loading video engine… (one-time download, about 30 MB)');
+    engineError.classList.remove('show');
+    try {
+      ffmpeg = new FFmpeg();
+      ffmpeg.on('log', function (e) { window.__ffmpegLastLog = e.message; });
+      var coreURL = CORE_URL;
+      var wasmURL = WASM_URL;
+      await ffmpeg.load({ coreURL: coreURL, wasmURL: wasmURL });
+      engineReady = true;
+      engineLoading = false;
+      setEngine('ready', 'Engine ready.');
+      fileInput.disabled = false;
+      updateStartState();
+    } catch (err) {
+      engineLoading = false;
+      loadBtn.disabled = false;
+      setEngine('failed', 'Engine failed to load.');
+      engineError.textContent = 'Could not load the video engine. Check your internet connection and reload the page, then try again. (The engine downloads from cdn.jsdelivr.net.)';
+      engineError.classList.add('show');
+    }
+  });
+
+  fileInput.addEventListener('change', function () {
+    clearError();
+    okBox.classList.remove('show');
+    downloadBtn.classList.add('hidden');
+    outBlob = null;
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) { selectedFile = null; updateStartState(); return; }
+    if (!/^(video\/mp4|video\/webm|video\/quicktime|video\/x-matroska)$/.test(file.type) &&
+        !/\.(mp4|webm|mov|mkv)$/i.test(file.name)) {
+      showError('Unsupported file type. Please choose an MP4, WebM, or MOV video.');
+      fileInput.value = '';
+      selectedFile = null;
+      updateStartState();
+      return;
+    }
+    selectedFile = file;
+    bigFileWarn.classList.toggle('hidden', file.size <= 200 * 1048576);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    previewVideo.src = previewUrl;
+    previewVideo.classList.remove('hidden');
+    previewVideo.onloadedmetadata = function () {
+      srcW = previewVideo.videoWidth;
+      srcH = previewVideo.videoHeight;
+      srcDuration = previewVideo.duration;
+      fileInfoText.textContent = file.name + ' · ' + fmtBytes(file.size) +
+        (srcW ? ' · ' + srcW + ' x ' + srcH + ' px' : '') +
+        (isFinite(srcDuration) && srcDuration > 0 ? ' · ' + fmtTime(srcDuration) : '');
+      fileInfo.classList.remove('hidden');
+      checkHdWarn();
+    };
+    updateStartState();
+  });
+
+  var targetRadios = document.querySelectorAll('input[name="target"]');
+  for (var i = 0; i < targetRadios.length; i++) {
+    targetRadios[i].addEventListener('change', checkHdWarn);
+  }
+
+  startBtn.addEventListener('click', async function () {
+    if (!engineReady || !selectedFile) return;
+    clearError();
+    okBox.classList.remove('show');
+    downloadBtn.classList.add('hidden');
+    outBlob = null;
+    startBtn.disabled = true;
+    fileInput.disabled = true;
+    progressWrap.classList.add('show');
+    progressFill.style.width = '0%';
+    progressText.textContent = 'Reading your video…';
+    startTime = Date.now();
+    var target = parseInt(document.querySelector('input[name="target"]:checked').value, 10);
+    var inName = 'input' + (/\.[a-z0-9]+$/i.exec(selectedFile.name) || ['.mp4'])[0].toLowerCase();
+    var outNameLocal = 'output.mp4';
+    try {
+      ffmpeg.on('progress', function (e) {
+        var p = Math.max(0, Math.min(1, e.progress || 0));
+        progressFill.style.width = Math.round(p * 100) + '%';
+        var elapsed = ((Date.now() - startTime) / 1000).toFixed(0);
+        progressText.textContent = 'Upscaling… ' + Math.round(p * 100) + '%  (' + elapsed + 's elapsed)';
+      });
+      await ffmpeg.writeFile(inName, await fetchFile(selectedFile));
+      progressText.textContent = 'Transcoding… this can take a while for longer clips.';
+      var code = await ffmpeg.exec([
+        '-i', inName,
+        '-vf', 'scale=-2:' + target + ':flags=lanczos',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+        '-pix_fmt', 'yuv420p',
+        '-c:a', 'copy',
+        '-movflags', '+faststart',
+        outNameLocal
+      ]);
+      if (code !== 0) {
+        throw new Error('Transcoding failed (ffmpeg exit code ' + code + '). ' +
+          (window.__ffmpegLastLog || 'The video may use an unsupported codec.'));
+      }
+      var data = await ffmpeg.readFile(outNameLocal);
+      outBlob = new Blob([data.buffer], { type: 'video/mp4' });
+      var base = selectedFile.name.replace(/\.[^.]+$/, '') || 'video';
+      outName = base + '-' + target + 'p.mp4';
+      var secs = ((Date.now() - startTime) / 1000).toFixed(0);
+      progressFill.style.width = '100%';
+      progressText.textContent = 'Done in ' + secs + 's.';
+      showOk('Done in ' + secs + 's. Output: ' + target + 'p MP4, ' + fmtBytes(outBlob.size) +
+        '. Your video never left your device.');
+      downloadBtn.classList.remove('hidden');
+      await ffmpeg.deleteFile(inName);
+      await ffmpeg.deleteFile(outNameLocal);
+    } catch (err) {
+      showError(err && err.message ? err.message :
+        'Something went wrong while upscaling. The video may be too large or in an unsupported format.');
+      progressWrap.classList.remove('show');
+    } finally {
+      startBtn.disabled = false;
+      fileInput.disabled = false;
+      updateStartState();
+    }
+  });
+
+  downloadBtn.addEventListener('click', function () {
+    if (!outBlob) return;
+    var url = URL.createObjectURL(outBlob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = outName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  });
+</script>
+</body>
+</html>

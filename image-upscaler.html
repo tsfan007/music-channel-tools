@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Upscaler — Free Browser Tool for Music Channel Creators</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --accent:#0a6cff; --border:#e2e2e0; --warnbg:#fff4d6; --warn:#7a5200; --errbg:#fdecea; --err:#b00020; --ok:#0a7a2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  header { background:#111; color:#fff; padding:14px 20px; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  header .sub { color:#bbb; font-size:13px; margin-left:10px; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:26px; margin:8px 0 6px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  p { margin:8px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; margin-top:16px; }
+  .dropzone { border:2px dashed #b9b9b6; border-radius:10px; padding:34px 20px; text-align:center; cursor:pointer; background:#fff; }
+  .dropzone.dragover { border-color:var(--accent); background:#eef4ff; }
+  .dropzone strong { font-size:17px; }
+  .btn { display:inline-block; border:0; border-radius:8px; padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:disabled { background:#c7c7c4; cursor:not-allowed; }
+  .btn.secondary { background:#ececea; color:var(--text); }
+  .btn + .btn { margin-left:8px; }
+  fieldset { border:1px solid var(--border); border-radius:8px; margin:12px 0; padding:12px 14px; }
+  legend { font-weight:600; padding:0 6px; }
+  label.opt { display:inline-block; margin:4px 14px 4px 0; }
+  input[type="number"] { width:110px; padding:6px 8px; font-size:15px; border:1px solid #c9c9c6; border-radius:6px; }
+  input[type="range"] { vertical-align:middle; }
+  .info { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+  .info div { background:#f2f2f0; border-radius:8px; padding:10px 12px; font-size:14px; }
+  .info b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; }
+  .preview { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+  .preview figure { margin:0; background:#eee; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .preview figcaption { padding:6px 10px; font-size:13px; font-weight:600; background:#fff; border-bottom:1px solid var(--border); }
+  .preview img, .preview canvas { display:block; width:100%; height:auto; }
+  .preview.single .orig { display:none; }
+  .preview.single .out { grid-column:1 / -1; }
+  .preview.orig-only .out { display:none; }
+  .preview.orig-only .orig { grid-column:1 / -1; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .error { background:var(--errbg); color:var(--err); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .error.show { display:block; }
+  .hidden { display:none !important; }
+  footer { margin-top:36px; font-size:13px; color:var(--muted); }
+  footer a { color:var(--muted); }
+  .toggle-row { margin-top:12px; }
+  .toggle-row .btn.active { background:#111; }
+</style>
+</head>
+<body>
+<header><a href="index.html">&larr; All tools</a><span class="sub">Free browser tools for music channel creators</span></header>
+<main>
+  <h1>Image Upscaler</h1>
+  <p>Make a small image bigger — for example, turn a 640&nbsp;px thumbnail or cover into a 1K, 2K, or 4K version. Everything runs in your browser. Your image is never uploaded anywhere.</p>
+
+  <div class="card">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose an image or drop one here">
+      <strong>Drop an image here, or click to choose one</strong>
+      <p class="muted">PNG, JPG, or WebP. Maximum input size: 50 megapixels.</p>
+      <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" class="hidden">
+    </div>
+    <div class="error" id="errorBox" role="alert"></div>
+
+    <div id="workArea" class="hidden">
+      <fieldset>
+        <legend>Target size</legend>
+        <label class="opt"><input type="radio" name="target" value="1024" checked> 1K — long edge 1024 px</label>
+        <label class="opt"><input type="radio" name="target" value="2048"> 2K — long edge 2048 px</label>
+        <label class="opt"><input type="radio" name="target" value="4096"> 4K — long edge 4096 px</label>
+        <label class="opt"><input type="radio" name="target" value="custom"> Custom width:
+          <input type="number" id="customWidth" min="16" max="4096" value="1600" aria-label="Custom width in pixels"> px (max 4096)</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sharpening (unsharp mask)</legend>
+        <label class="opt"><input type="radio" name="sharpen" value="0"> Off</label>
+        <label class="opt"><input type="radio" name="sharpen" value="0.25"> Low</label>
+        <label class="opt"><input type="radio" name="sharpen" value="0.5" checked> Medium</label>
+        <label class="opt"><input type="radio" name="sharpen" value="0.9"> High</label>
+        <span class="muted">Sharpening makes edges look crisper, but too much adds visible halos. Medium works for most images.</span>
+      </fieldset>
+
+      <div class="info">
+        <div><b>Original</b><span id="origInfo">—</span></div>
+        <div><b>Upscaled output</b><span id="outInfo">—</span></div>
+      </div>
+
+      <div class="toggle-row">
+        <button class="btn secondary active" id="viewSide" type="button">Side by side</button>
+        <button class="btn secondary" id="viewOrig" type="button">Original only</button>
+        <button class="btn secondary" id="viewOut" type="button">Upscaled only</button>
+      </div>
+      <div class="preview" id="previewBox">
+        <figure class="orig"><figcaption>Original</figcaption><img id="origImg" alt="Original image preview"></figure>
+        <figure class="out"><figcaption>Upscaled</figcaption><canvas id="outCanvas"></canvas></figure>
+      </div>
+
+      <div style="margin-top:16px;">
+        <button class="btn" id="downloadPng" type="button">Download PNG</button>
+        <button class="btn" id="downloadJpg" type="button">Download JPG</button>
+        <button class="btn secondary" id="resetBtn" type="button">Choose another image</button>
+      </div>
+      <p class="muted" id="statusLine"></p>
+    </div>
+  </div>
+
+  <div class="note"><strong>What this tool does — and does not do.</strong> It upscales in your browser using high-quality interpolation and sharpening. This is <strong>not AI super-resolution</strong>; it cannot invent detail that is not in the source image. A sharp source upscales well; a blurry or very small source stays soft, just bigger. Output quality depends on the source image.</div>
+
+  <footer>
+    <p>100% client-side: your files never leave your device. No account, no upload, no watermark.</p>
+    <p><a href="index.html">All tools</a> &middot; <a href="https://tsfanatic.gumroad.com">Music Channel Packs on Gumroad</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var MAX_MP = 50000000;
+  var MAX_EDGE = 4096;
+
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('fileInput');
+  var errorBox = document.getElementById('errorBox');
+  var workArea = document.getElementById('workArea');
+  var origImg = document.getElementById('origImg');
+  var outCanvas = document.getElementById('outCanvas');
+  var origInfo = document.getElementById('origInfo');
+  var outInfo = document.getElementById('outInfo');
+  var statusLine = document.getElementById('statusLine');
+  var previewBox = document.getElementById('previewBox');
+
+  var srcBitmap = null;
+  var srcW = 0, srcH = 0, srcSize = 0, srcName = '';
+  var outW = 0, outH = 0;
+  var origObjectUrl = null;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.classList.remove('show');
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+
+  function targetSize() {
+    var mode = document.querySelector('input[name="target"]:checked').value;
+    var w, h;
+    if (mode === 'custom') {
+      var cw = parseInt(document.getElementById('customWidth').value, 10);
+      if (!cw || cw < 16) cw = 16;
+      if (cw > MAX_EDGE) cw = MAX_EDGE;
+      w = cw;
+      h = Math.max(1, Math.round(srcH * cw / srcW));
+    } else {
+      var edge = parseInt(mode, 10);
+      var scale = edge / Math.max(srcW, srcH);
+      w = Math.max(1, Math.round(srcW * scale));
+      h = Math.max(1, Math.round(srcH * scale));
+    }
+    return { w: w, h: h };
+  }
+
+  // Unsharp-mask convolution on the upscaled canvas.
+  function sharpen(ctx, w, h, amount) {
+    if (!amount || amount <= 0) return;
+    var img = ctx.getImageData(0, 0, w, h);
+    var src = new Uint8ClampedArray(img.data);
+    var d = img.data;
+    var center = 1 + 4 * amount;
+    var x, y, ch, i;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = (y * w + x) * 4;
+        for (ch = 0; ch < 3; ch++) {
+          var up = y > 0 ? src[i - w * 4 + ch] : src[i + ch];
+          var dn = y < h - 1 ? src[i + w * 4 + ch] : src[i + ch];
+          var lf = x > 0 ? src[i - 4 + ch] : src[i + ch];
+          var rt = x < w - 1 ? src[i + 4 + ch] : src[i + ch];
+          d[i + ch] = center * src[i + ch] - amount * (up + dn + lf + rt);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function process() {
+    if (!srcBitmap) return;
+    var t = targetSize();
+    outW = t.w; outH = t.h;
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    var ctx = outCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcBitmap, 0, 0, outW, outH);
+    var amount = parseFloat(document.querySelector('input[name="sharpen"]:checked').value);
+    statusLine.textContent = amount > 0 ? 'Upscaling and sharpening…' : 'Upscaling…';
+    // Let the status paint before the (possibly slow) sharpening pass.
+    setTimeout(function () {
+      sharpen(ctx, outW, outH, amount);
+      outInfo.textContent = outW + ' x ' + outH + ' px';
+      outCanvas.toBlob(function (blob) {
+        if (blob) outInfo.textContent = outW + ' x ' + outH + ' px · PNG about ' + fmtBytes(blob.size);
+        statusLine.textContent = 'Done. Preview below — download as PNG or JPG.';
+      }, 'image/png');
+    }, 30);
+  }
+
+  function loadFile(file) {
+    clearError();
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      showError('Unsupported file type. Please choose a PNG, JPG, or WebP image.');
+      return;
+    }
+    var reader = new Promise(function (resolve, reject) {
+      if (window.createImageBitmap) {
+        createImageBitmap(file, { imageOrientation: 'from-image' }).then(resolve, reject);
+      } else {
+        var url = URL.createObjectURL(file);
+        var im = new Image();
+        im.onload = function () { resolve(im); };
+        im.onerror = function () { reject(new Error('decode failed')); };
+        im.src = url;
+      }
+    });
+    reader.then(function (bmp) {
+      var w = bmp.width, h = bmp.height;
+      if (w * h > MAX_MP) {
+        showError('This image is too large (' + w + ' x ' + h + ' px = ' + (w * h / 1000000).toFixed(1) +
+          ' megapixels). The limit is 50 megapixels. Please use a smaller image.');
+        if (bmp.close) bmp.close();
+        return;
+      }
+      if (srcBitmap && srcBitmap.close) srcBitmap.close();
+      srcBitmap = bmp;
+      srcW = w; srcH = h; srcSize = file.size; srcName = file.name;
+      if (origObjectUrl) URL.revokeObjectURL(origObjectUrl);
+      origObjectUrl = URL.createObjectURL(file);
+      origImg.src = origObjectUrl;
+      origInfo.textContent = srcW + ' x ' + srcH + ' px · ' + fmtBytes(srcSize);
+      workArea.classList.remove('hidden');
+      process();
+    }).catch(function () {
+      showError('Could not read this image. The file may be damaged or in an unsupported format.');
+    });
+  }
+
+  function download(mime, ext) {
+    if (!outCanvas || !outW) return;
+    outCanvas.toBlob(function (blob) {
+      if (!blob) { showError('Could not create the download file. Please try again.'); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var base = srcName.replace(/\.[^.]+$/, '') || 'image';
+      a.href = url;
+      a.download = base + '-upscaled-' + outW + 'x' + outH + '.' + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    }, mime, 0.92);
+  }
+
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+  dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  dropzone.addEventListener('dragover', function (e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', function () { dropzone.classList.remove('dragover'); });
+  dropzone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files.length) loadFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  var radios = document.querySelectorAll('input[name="target"], input[name="sharpen"]');
+  for (var i = 0; i < radios.length; i++) {
+    radios[i].addEventListener('change', process);
+  }
+  document.getElementById('customWidth').addEventListener('change', function () {
+    var r = document.querySelector('input[name="target"][value="custom"]');
+    if (r) { r.checked = true; process(); }
+  });
+
+  document.getElementById('downloadPng').addEventListener('click', function () { download('image/png', 'png'); });
+  document.getElementById('downloadJpg').addEventListener('click', function () { download('image/jpeg', 'jpg'); });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    workArea.classList.add('hidden');
+    clearError();
+    if (srcBitmap && srcBitmap.close) srcBitmap.close();
+    srcBitmap = null;
+    fileInput.click();
+  });
+
+  function setView(mode) {
+    previewBox.classList.remove('single', 'orig-only');
+    document.getElementById('viewSide').classList.remove('active');
+    document.getElementById('viewOrig').classList.remove('active');
+    document.getElementById('viewOut').classList.remove('active');
+    if (mode === 'orig') { previewBox.classList.add('orig-only'); document.getElementById('viewOrig').classList.add('active'); }
+    else if (mode === 'out') { previewBox.classList.add('single'); document.getElementById('viewOut').classList.add('active'); }
+    else { document.getElementById('viewSide').classList.add('active'); }
+  }
+  document.getElementById('viewSide').addEventListener('click', function () { setView('side'); });
+  document.getElementById('viewOrig').addEventListener('click', function () { setView('orig'); });
+  document.getElementById('viewOut').addEventListener('click', function () { setView('out'); });
+})();
+</script>
+</body>
+</html>

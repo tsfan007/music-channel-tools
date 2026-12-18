@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Crop Converter — Turn Long Videos into Shorts</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --accent:#0a6cff; --border:#e2e2e0; --warnbg:#fff4d6; --warn:#7a5200; --errbg:#fdecea; --err:#b00020; --ok:#0a7a2f; --okbg:#e6f4ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  header { background:#111; color:#fff; padding:14px 20px; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  header .sub { color:#bbb; font-size:13px; margin-left:10px; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:26px; margin:8px 0 6px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  p { margin:8px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; margin-top:16px; }
+  .btn { display:inline-block; border:0; border-radius:8px; padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:disabled { background:#c7c7c4; cursor:not-allowed; }
+  .btn.secondary { background:#ececea; color:var(--text); }
+  .btn + .btn { margin-left:8px; }
+  fieldset { border:1px solid var(--border); border-radius:8px; margin:12px 0; padding:12px 14px; }
+  legend { font-weight:600; padding:0 6px; }
+  label.opt { display:inline-block; margin:4px 14px 4px 0; }
+  label.opt.block { display:block; margin:6px 0; }
+  .info { background:#f2f2f0; border-radius:8px; padding:10px 12px; font-size:14px; margin-top:12px; }
+  .info b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .error { background:var(--errbg); color:var(--err); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .error.show { display:block; }
+  .ok { background:var(--okbg); color:var(--ok); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .ok.show { display:block; }
+  .hidden { display:none !important; }
+  .status { font-size:14px; margin-top:8px; }
+  .status .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#c7c7c4; margin-right:6px; }
+  .status.ready .dot { background:var(--ok); }
+  .status.loading .dot { background:#e8a100; }
+  .status.failed .dot { background:var(--err); }
+  .stage { position:relative; width:100%; background:#000; border-radius:8px; overflow:hidden; margin-top:12px; user-select:none; }
+  .stage video { display:block; width:100%; height:auto; }
+  .cropbox { position:absolute; top:0; bottom:0; border:2px solid var(--accent); background:rgba(10,108,255,.10); box-shadow:0 0 0 9999px rgba(0,0,0,.45); cursor:ew-resize; touch-action:none; }
+  .cropbox::after { content:"Drag left / right"; position:absolute; left:50%; top:8px; transform:translateX(-50%); background:rgba(0,0,0,.65); color:#fff; font-size:12px; padding:2px 8px; border-radius:10px; white-space:nowrap; }
+  .cropbox.auto::after { content:"Auto-follow — drag to switch to Manual"; }
+  .preview-row { display:grid; grid-template-columns:1fr 180px; gap:12px; margin-top:12px; align-items:start; }
+  .preview-row figure { margin:0; }
+  .preview-row figcaption { font-size:13px; font-weight:600; margin-bottom:4px; }
+  #cropPreview { width:100%; height:auto; background:#000; border-radius:8px; border:1px solid var(--border); }
+  .segments { font-size:14px; margin-top:8px; }
+  .segments li { margin:3px 0; }
+  .progress-wrap { margin-top:14px; display:none; }
+  .progress-wrap.show { display:block; }
+  .progress-bar { height:14px; background:#e8e8e6; border-radius:7px; overflow:hidden; }
+  .progress-fill { height:100%; width:0%; background:var(--accent); transition:width .2s; }
+  .progress-text { font-size:14px; margin-top:6px; }
+  footer { margin-top:36px; font-size:13px; color:var(--muted); }
+  footer a { color:var(--muted); }
+</style>
+</head>
+<body>
+<header><a href="index.html">&larr; All tools</a><span class="sub">Free browser tools for music channel creators</span></header>
+<main>
+  <h1>Video Crop Converter</h1>
+  <p><strong>Turn your long videos into Shorts:</strong> crop 16:9 video to 9:16 vertical or 1:1 square, ready for YouTube Shorts, Reels, and TikTok. Everything runs in your browser — your video is never uploaded anywhere.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Step 1 — Choose a video</h2>
+    <input type="file" id="fileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+    <div class="info hidden" id="fileInfo"><b>Selected video</b><span id="fileInfoText">—</span></div>
+    <div class="error" id="errorBox" role="alert"></div>
+
+    <div id="workArea" class="hidden">
+      <h2>Step 2 — Target shape</h2>
+      <fieldset>
+        <legend>Crop to</legend>
+        <label class="opt"><input type="radio" name="ratio" value="9:16" checked> 9:16 vertical — for Shorts, Reels, TikTok</label>
+        <label class="opt"><input type="radio" name="ratio" value="1:1"> 1:1 square — for square posts</label>
+      </fieldset>
+      <fieldset>
+        <legend>Output size</legend>
+        <label class="opt"><input type="radio" name="outsize" value="1080" checked> 1080 wide (1080&times;1920 vertical, 1080&times;1080 square)</label>
+        <label class="opt"><input type="radio" name="outsize" value="native"> Original crop size (no scaling)</label>
+      </fieldset>
+
+      <h2>Step 3 — Position the crop</h2>
+      <fieldset>
+        <legend>Mode</legend>
+        <label class="opt block"><input type="radio" name="mode" value="manual" checked> <strong>Manual</strong> — you place the crop box yourself.</label>
+        <p class="muted" style="margin-left:26px;">Manual mode: the crop box stays exactly where you place it for the whole video. It does not move. If you need the crop to follow a moving subject, use Auto-follow mode.</p>
+        <label class="opt block"><input type="radio" name="mode" value="auto"> <strong>Auto-follow</strong> — the crop box follows the subject automatically.</label>
+        <p class="muted" style="margin-left:26px;">Auto-follow tracks people first; if no person is found it follows animals, then other clearly moving objects; if nothing is found it uses a center crop. It uses on-device object detection in your browser — it works best with a clearly visible, moving subject, and it may miss small, fast, or partly hidden subjects.</p>
+      </fieldset>
+
+      <div id="autoPanel" class="hidden">
+        <button class="btn" id="loadEngineBtn" type="button">Load auto-follow engine</button>
+        <p class="status" id="engineStatus"><span class="dot"></span><span id="engineStatusText">Auto-follow engine not loaded yet.</span></p>
+        <div class="error" id="engineError" role="alert"></div>
+        <button class="btn" id="analyzeBtn" type="button" disabled>Analyze video for auto-follow</button>
+        <p class="status-line muted" id="analyzeStatus"></p>
+        <ul class="segments" id="segmentsList"></ul>
+      </div>
+
+      <div class="stage" id="stage">
+        <video id="videoEl" controls playsinline preload="auto"></video>
+        <div class="cropbox" id="cropBox"></div>
+      </div>
+      <p class="muted">Drag the blue box left or right to choose what stays in frame. Scrub the timeline — in Manual mode the box stays where you put it. The preview on the right shows the cropped result at the current time.</p>
+      <div class="preview-row">
+        <figure><figcaption>Video with crop box</figcaption><span class="muted">Use the video above to scrub and drag.</span></figure>
+        <figure><figcaption>Cropped preview (live)</figcaption><canvas id="cropPreview"></canvas></figure>
+      </div>
+
+      <h2>Step 4 — Export</h2>
+      <p class="muted">Export plays your video through in real time and records the cropped result. Best for short clips. Audio is kept.</p>
+      <button class="btn" id="exportBtn" type="button">Export cropped video</button>
+      <button class="btn secondary hidden" id="cancelBtn" type="button">Cancel</button>
+      <button class="btn secondary hidden" id="downloadBtn" type="button">Download cropped video</button>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <p class="progress-text" id="progressText">Exporting…</p>
+      </div>
+      <div class="ok" id="okBox"></div>
+    </div>
+  </div>
+
+  <div class="note"><strong>Honest limits.</strong> Best for short clips — export plays through your video in real time, so a long video takes a long time. The crop is taken from the source resolution; scaling up to 1080 cannot add detail that is not in the source. Auto-follow is a best-effort on-device tracker: it follows people first, then animals, then other clearly moving objects, and uses a center crop when it finds nothing to follow. It does not promise to find or keep a subject.</div>
+
+  <footer>
+    <p>100% client-side: your files never leave your device. No account, no upload, no watermark.</p>
+    <p><a href="index.html">All tools</a> &middot; <a href="https://tsfanatic.gumroad.com">Music Channel Packs on Gumroad</a></p>
+  </footer>
+</main>
+
+<script type="module">
+  // MediaPipe Tasks Vision (ObjectDetector) is loaded on demand only, for Auto-follow mode.
+  var MP_VERSION = '0.10.14';
+  var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION;
+  var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite';
+
+  var ANIMALS = ['bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
+  var SAMPLE_STEP = 0.5;      // seconds between auto-follow samples
+  var SMOOTH_ALPHA = 0.35;    // EMA smoothing for the tracked center (less jitter)
+  var MOVE_THRESHOLD = 0.05;  // normalized frame-width displacement that counts as "clearly moving"
+
+  var fileInput = document.getElementById('fileInput');
+  var fileInfo = document.getElementById('fileInfo');
+  var fileInfoText = document.getElementById('fileInfoText');
+  var errorBox = document.getElementById('errorBox');
+  var workArea = document.getElementById('workArea');
+  var videoEl = document.getElementById('videoEl');
+  var stage = document.getElementById('stage');
+  var cropBoxEl = document.getElementById('cropBox');
+  var cropPreview = document.getElementById('cropPreview');
+  var autoPanel = document.getElementById('autoPanel');
+  var loadEngineBtn = document.getElementById('loadEngineBtn');
+  var engineStatus = document.getElementById('engineStatus');
+  var engineStatusText = document.getElementById('engineStatusText');
+  var engineError = document.getElementById('engineError');
+  var analyzeBtn = document.getElementById('analyzeBtn');
+  var analyzeStatus = document.getElementById('analyzeStatus');
+  var segmentsList = document.getElementById('segmentsList');
+  var exportBtn = document.getElementById('exportBtn');
+  var cancelBtn = document.getElementById('cancelBtn');
+  var downloadBtn = document.getElementById('downloadBtn');
+  var progressWrap = document.getElementById('progressWrap');
+  var progressFill = document.getElementById('progressFill');
+  var progressText = document.getElementById('progressText');
+  var okBox = document.getElementById('okBox');
+
+  var selectedFile = null, srcName = 'video';
+  var srcW = 0, srcH = 0, duration = 0;
+  var manualX = 0;              // manual crop left edge, source pixels (fixed for whole video)
+  var samples = null;           // auto-follow samples: [{t, cx, label}]
+  var detector = null;
+  var engineState = 'idle';     // idle | loading | ready | failed
+  var exporting = false;
+  var outBlob = null, outName = '', outMimeUsed = '';
+  var objectUrl = null;
+  var rafId = 0;
+
+  function showError(msg) { errorBox.textContent = msg; errorBox.classList.add('show'); }
+  function clearError() { errorBox.textContent = ''; errorBox.classList.remove('show'); }
+  function showOk(msg) { okBox.textContent = msg; okBox.classList.add('show'); }
+  function hideOk() { okBox.textContent = ''; okBox.classList.remove('show'); }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function fmtTime(sec) {
+    sec = Math.round(sec);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function ratio() {
+    var v = document.querySelector('input[name="ratio"]:checked').value;
+    return v === '1:1' ? 1 : 9 / 16;
+  }
+  function cropDims() {
+    var r = ratio();
+    var w = Math.max(2, Math.round(srcH * r));
+    if (w > srcW) w = srcW;
+    if (w % 2) w -= 1; // keep even for video encoders
+    return { w: w, h: srcH };
+  }
+  function outDims() {
+    var c = cropDims();
+    if (document.querySelector('input[name="outsize"]:checked').value === '1080') {
+      // Standard Shorts size: 1080 wide (1080x1920 vertical, 1080x1080 square).
+      // The crop is scaled up to that width; scaling cannot add detail.
+      var w = 1080;
+      var h = Math.round(1080 / ratio());
+      if (h % 2) h += 1;
+      return { w: w, h: h };
+    }
+    return { w: c.w, h: c.h };
+  }
+  function mode() { return document.querySelector('input[name="mode"]:checked').value; }
+  function clampX(x) {
+    var c = cropDims();
+    return Math.max(0, Math.min(x, srcW - c.w));
+  }
+  // Crop left edge (source px) at time t.
+  function boxXAt(t) {
+    var c = cropDims();
+    if (mode() === 'auto' && samples && samples.length) {
+      var cx = sampleCxAt(t);
+      return clampX(cx * srcW - c.w / 2);
+    }
+    return clampX(manualX);
+  }
+  function sampleCxAt(t) {
+    if (!samples || !samples.length) return 0.5;
+    if (t <= samples[0].t) return samples[0].cx;
+    var last = samples[samples.length - 1];
+    if (t >= last.t) return last.cx;
+    for (var i = 0; i < samples.length - 1; i++) {
+      var a = samples[i], b = samples[i + 1];
+      if (t >= a.t && t <= b.t) {
+        var f = (t - a.t) / Math.max(0.0001, b.t - a.t);
+        return a.cx + (b.cx - a.cx) * f;
+      }
+    }
+    return last.cx;
+  }
+  function sampleLabelAt(t) {
+    if (!samples || !samples.length) return 'center crop';
+    var best = samples[0];
+    for (var i = 0; i < samples.length; i++) {
+      if (samples[i].t <= t) best = samples[i]; else break;
+    }
+    return best.label;
+  }
+
+  function layoutBox() {
+    if (!srcW) return;
+    var c = cropDims();
+    var rect = stage.getBoundingClientRect();
+    var scale = rect.width / srcW;
+    var x = boxXAt(videoEl.currentTime || 0);
+    cropBoxEl.style.left = (x * scale) + 'px';
+    cropBoxEl.style.width = (c.w * scale) + 'px';
+    cropBoxEl.classList.toggle('auto', mode() === 'auto' && !!(samples && samples.length));
+    drawCropPreview();
+  }
+  function drawCropPreview() {
+    if (!srcW || !videoEl.videoWidth) return;
+    var c = cropDims();
+    var o = outDims();
+    var pv = cropPreview;
+    if (pv.width !== o.w || pv.height !== o.h) { pv.width = o.w; pv.height = o.h; }
+    var ctx = pv.getContext('2d');
+    var x = boxXAt(videoEl.currentTime || 0);
+    ctx.drawImage(videoEl, x, 0, c.w, c.h, 0, 0, o.w, o.h);
+    // TEXT OVERLAY HOOK (planned advanced feature, not built yet):
+    // Future text/caption overlays draw here, after the crop is drawn:
+    //   - position + start/end seconds per text item (subtitle-style settings)
+    //   - fonts: closed allowlist of verified OFL/Apache fonts only, loaded via
+    //     @font-face with src: local("Name"), url("...CDN woff2...") and verified
+    //     with document.fonts.load before drawing; if the font fails to load,
+    //     fail loudly — never substitute an unverified font.
+    //   - preview and export must use the same verified font.
+  }
+  function tick() {
+    layoutBox();
+    if (!videoEl.paused && !videoEl.ended) rafId = requestAnimationFrame(tick);
+  }
+  videoEl.addEventListener('seeked', layoutBox);
+  videoEl.addEventListener('timeupdate', layoutBox);
+  videoEl.addEventListener('play', function () { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(tick); });
+  videoEl.addEventListener('loadedmetadata', function () {
+    srcW = videoEl.videoWidth; srcH = videoEl.videoHeight; duration = videoEl.duration;
+    manualX = clampX((srcW - cropDims().w) / 2);
+    samples = null;
+    segmentsList.innerHTML = '';
+    analyzeStatus.textContent = '';
+    layoutBox();
+  });
+  window.addEventListener('resize', layoutBox);
+
+  // ---- Drag the crop box (Manual mode; dragging in Auto mode switches to Manual) ----
+  var dragging = false, dragStartClientX = 0, dragStartX = 0;
+  cropBoxEl.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    dragStartClientX = e.clientX;
+    dragStartX = boxXAt(videoEl.currentTime || 0);
+    cropBoxEl.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  cropBoxEl.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    var rect = stage.getBoundingClientRect();
+    var scale = rect.width / srcW;
+    var dx = (e.clientX - dragStartClientX) / scale;
+    manualX = clampX(dragStartX + dx);
+    if (mode() !== 'manual') {
+      document.querySelector('input[name="mode"][value="manual"]').checked = true;
+      onModeChange();
+      analyzeStatus.textContent = 'Switched to Manual mode — the box will stay where you place it.';
+    }
+    layoutBox();
+  });
+  cropBoxEl.addEventListener('pointerup', function () { dragging = false; });
+  cropBoxEl.addEventListener('pointercancel', function () { dragging = false; });
+
+  function onModeChange() {
+    var m = mode();
+    autoPanel.classList.toggle('hidden', m !== 'auto');
+    if (m === 'auto' && !samples) {
+      analyzeStatus.textContent = 'Load the engine, then click “Analyze video for auto-follow”.';
+    }
+    layoutBox();
+  }
+  var modeRadios = document.querySelectorAll('input[name="mode"]');
+  for (var i = 0; i < modeRadios.length; i++) modeRadios[i].addEventListener('change', onModeChange);
+  var ratioRadios = document.querySelectorAll('input[name="ratio"], input[name="outsize"]');
+  for (var j = 0; j < ratioRadios.length; j++) {
+    ratioRadios[j].addEventListener('change', function () {
+      manualX = clampX(manualX);
+      layoutBox();
+    });
+  }
+
+  fileInput.addEventListener('change', function () {
+    clearError(); hideOk();
+    downloadBtn.classList.add('hidden');
+    outBlob = null;
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (!/^(video\/mp4|video\/webm|video\/quicktime|video\/x-matroska)$/.test(file.type) &&
+        !/\.(mp4|webm|mov|mkv)$/i.test(file.name)) {
+      showError('Unsupported file type. Please choose an MP4, WebM, or MOV video.');
+      fileInput.value = '';
+      return;
+    }
+    selectedFile = file;
+    srcName = file.name.replace(/\.[^.]+$/, '') || 'video';
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    videoEl.src = objectUrl;
+    videoEl.onloadedmetadata = function () {
+      srcW = videoEl.videoWidth; srcH = videoEl.videoHeight; duration = videoEl.duration;
+      fileInfoText.textContent = file.name + ' · ' + fmtBytes(file.size) +
+        ' · ' + srcW + ' x ' + srcH + ' px' +
+        (isFinite(duration) && duration > 0 ? ' · ' + fmtTime(duration) : '');
+      fileInfo.classList.remove('hidden');
+      workArea.classList.remove('hidden');
+      manualX = clampX((srcW - cropDims().w) / 2);
+      samples = null;
+      segmentsList.innerHTML = '';
+      analyzeStatus.textContent = '';
+      layoutBox();
+    };
+    videoEl.onerror = function () {
+      showError('Could not load this video in your browser. It may use a codec your browser does not support — try an MP4 (H.264) file.');
+    };
+  });
+
+  // ---- Auto-follow: MediaPipe ObjectDetector, loaded on demand ----
+  function setEngine(status, text) {
+    engineStatus.className = 'status ' + status;
+    engineStatusText.textContent = text;
+  }
+  loadEngineBtn.addEventListener('click', async function () {
+    if (engineState === 'ready' || engineState === 'loading') return;
+    engineState = 'loading';
+    loadEngineBtn.disabled = true;
+    setEngine('loading', 'Loading auto-follow engine… (one-time download, needs an internet connection)');
+    engineError.classList.remove('show');
+    try {
+      var vision = await import(MP_BASE + '/vision_bundle.mjs');
+      var fileset = await vision.FilesetResolver.forVisionTasks(MP_BASE + '/wasm');
+      var opts = {
+        baseOptions: { modelAssetPath: MP_MODEL, delegate: 'GPU' },
+        // 0.2, not the usual 0.4–0.5: the lite model scores small or distant
+        // subjects around 0.2–0.4, and a higher threshold misses real people.
+        // The pick logic below takes the best person first, so a low threshold
+        // only adds candidates — it cannot let a low-score object beat a person.
+        scoreThreshold: 0.2, runningMode: 'VIDEO', maxResults: 5
+      };
+      try {
+        detector = await vision.ObjectDetector.createFromOptions(fileset, opts);
+      } catch (e) {
+        // GPU delegate may not be available (e.g. headless); fall back to CPU.
+        opts.baseOptions.delegate = 'CPU';
+        detector = await vision.ObjectDetector.createFromOptions(fileset, opts);
+      }
+      engineState = 'ready';
+      setEngine('ready', 'Auto-follow engine ready.');
+      analyzeBtn.disabled = false;
+    } catch (err) {
+      engineState = 'failed';
+      loadEngineBtn.disabled = false;
+      setEngine('failed', 'Auto-follow engine failed to load.');
+      engineError.textContent = 'Could not load the auto-follow engine. Check your internet connection and reload the page, then try again. Manual mode still works without it.';
+      engineError.classList.add('show');
+    }
+  });
+
+  function waitSeeked() {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; cleanup(); reject(new Error('seek timed out')); } }, 10000);
+      function cleanup() {
+        clearTimeout(timer);
+        videoEl.removeEventListener('seeked', onOk);
+        videoEl.removeEventListener('error', onErr);
+      }
+      function onOk() { if (!done) { done = true; cleanup(); resolve(); } }
+      function onErr() { if (!done) { done = true; cleanup(); reject(new Error('seek failed')); } }
+      videoEl.addEventListener('seeked', onOk);
+      videoEl.addEventListener('error', onErr);
+    });
+  }
+
+  analyzeBtn.addEventListener('click', async function () {
+    if (!detector || !selectedFile) return;
+    if (!isFinite(duration) || duration <= 0) {
+      showError('Could not read this video’s length. Try an MP4 (H.264) file.');
+      return;
+    }
+    analyzeBtn.disabled = true;
+    loadEngineBtn.disabled = true;
+    clearError();
+    segmentsList.innerHTML = '';
+    var times = [];
+    for (var t = 0; t < duration; t += SAMPLE_STEP) times.push(t);
+    if (times[times.length - 1] < duration - 0.05) times.push(Math.max(0, duration - 0.05));
+    var raw = [];
+    var otherTracks = {}; // category -> {firstCx, lastCx, lastT}
+    try {
+      for (var i = 0; i < times.length; i++) {
+        var tt = times[i];
+        analyzeStatus.textContent = 'Analyzing… sample ' + (i + 1) + ' of ' + times.length + ' (' + tt.toFixed(1) + 's)';
+        videoEl.currentTime = Math.min(tt, Math.max(0, duration - 0.01));
+        try { await waitSeeked(); } catch (e) { continue; }
+        var res = detector.detectForVideo(videoEl, Math.round(videoEl.currentTime * 1000));
+        var dets = (res && res.detections) || [];
+        var pick = null; // {cx, label}
+        var persons = [], animals = [], others = [];
+        for (var d = 0; d < dets.length; d++) {
+          var det = dets[d];
+          var cat = (det.categories && det.categories[0] && det.categories[0].categoryName) || '';
+          var score = (det.categories && det.categories[0] && det.categories[0].score) || 0;
+          var bb = det.boundingBox;
+          if (!bb || !cat) continue;
+          var cx = (bb.originX + bb.width / 2) / srcW;
+          var item = { cat: cat, score: score, cx: cx };
+          if (cat === 'person') persons.push(item);
+          else if (ANIMALS.indexOf(cat) >= 0) animals.push(item);
+          else others.push(item);
+        }
+        persons.sort(function (a, b) { return b.score - a.score; });
+        animals.sort(function (a, b) { return b.score - a.score; });
+        if (persons.length) {
+          pick = { cx: persons[0].cx, label: 'person' };
+        } else if (animals.length) {
+          pick = { cx: animals[0].cx, label: 'animal (' + animals[0].cat + ')' };
+        } else if (others.length) {
+          // Track "other" objects over time; only follow one that clearly moves.
+          var bestOther = null, bestMove = 0;
+          for (var o = 0; o < others.length; o++) {
+            var oc = others[o];
+            var tr = otherTracks[oc.cat];
+            if (!tr) { otherTracks[oc.cat] = { firstCx: oc.cx, lastCx: oc.cx, lastT: tt }; continue; }
+            var move = Math.abs(oc.cx - tr.firstCx);
+            tr.lastCx = oc.cx; tr.lastT = tt;
+            if (move > bestMove) { bestMove = move; bestOther = oc; }
+          }
+          if (bestOther && bestMove >= MOVE_THRESHOLD) {
+            pick = { cx: bestOther.cx, label: 'moving object (' + bestOther.cat + ')' };
+          }
+        }
+        if (!pick) pick = { cx: 0.5, label: 'center crop (nothing found)' };
+        raw.push({ t: tt, cx: pick.cx, label: pick.label });
+        await new Promise(function (r) { setTimeout(r, 20); });
+      }
+      // Smooth the tracked centers (EMA) so the box does not jump.
+      var smoothed = [];
+      var prevCx = 0.5;
+      for (var s = 0; s < raw.length; s++) {
+        var cxS = s === 0 ? raw[s].cx : prevCx + SMOOTH_ALPHA * (raw[s].cx - prevCx);
+        prevCx = cxS;
+        smoothed.push({ t: raw[s].t, cx: cxS, label: raw[s].label });
+      }
+      samples = smoothed;
+      // Summarize into segments for the UI.
+      var segs = [];
+      for (var k = 0; k < smoothed.length; k++) {
+        var cur = smoothed[k];
+        var lastSeg = segs[segs.length - 1];
+        if (lastSeg && lastSeg.label === cur.label) { lastSeg.end = cur.t; }
+        else { segs.push({ label: cur.label, start: cur.t, end: cur.t }); }
+      }
+      var html = '';
+      for (var m = 0; m < segs.length; m++) {
+        var sg = segs[m];
+        html += '<li>' + sg.start.toFixed(1) + 's – ' + sg.end.toFixed(1) + 's: ' +
+          (sg.label.indexOf('center crop') === 0
+            ? 'no trackable subject here — using center crop'
+            : 'following ' + sg.label) + '</li>';
+      }
+      segmentsList.innerHTML = html;
+      var tracked = smoothed.filter(function (x) { return x.label.indexOf('center crop') !== 0; }).length;
+      analyzeStatus.textContent = 'Analysis done: ' + tracked + ' of ' + smoothed.length +
+        ' samples tracked a subject; the rest use center crop. Scrub the video to see the box move.';
+      layoutBox();
+    } catch (err) {
+      showError('Auto-follow analysis failed: ' + (err && err.message ? err.message : 'unknown error') +
+        ' Manual mode still works.');
+      samples = null;
+    } finally {
+      analyzeBtn.disabled = false;
+      loadEngineBtn.disabled = false;
+    }
+  });
+
+  // ---- Export: canvas + captureStream + MediaRecorder (Option 1) ----
+  function pickMime() {
+    var cands = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+    for (var i = 0; i < cands.length; i++) {
+      try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) { /* ignore */ }
+    }
+    return '';
+  }
+  function mimeLabel(mime) {
+    if (mime.indexOf('vp9') >= 0) return 'WebM (VP9 + Opus)';
+    if (mime.indexOf('vp8') >= 0) return 'WebM (VP8 + Opus)';
+    if (mime.indexOf('webm') >= 0) return 'WebM';
+    if (mime.indexOf('mp4') >= 0) return 'MP4';
+    return mime || 'video';
+  }
+  function mimeExt(mime) { return mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm'; }
+
+  exportBtn.addEventListener('click', async function () {
+    if (!selectedFile || exporting) return;
+    if (!isFinite(duration) || duration <= 0) {
+      showError('Could not read this video’s length. Try an MP4 (H.264) file.');
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      showError('Your browser does not support in-browser video recording (MediaRecorder). Try a recent version of Chrome or Edge.');
+      return;
+    }
+    var mime = pickMime();
+    if (!mime) {
+      showError('Your browser cannot record video in any supported format. Try a recent version of Chrome or Edge.');
+      return;
+    }
+    clearError(); hideOk();
+    downloadBtn.classList.add('hidden');
+    outBlob = null;
+    exporting = true;
+    exportBtn.disabled = true;
+    cancelBtn.classList.remove('hidden');
+    progressWrap.classList.add('show');
+    progressFill.style.width = '0%';
+    progressText.textContent = 'Starting export…';
+    var o = outDims();
+    var canvas = document.createElement('canvas');
+    canvas.width = o.w; canvas.height = o.h;
+    var ctx = canvas.getContext('2d');
+    var c = cropDims();
+    var chunks = [];
+    var recorder = null;
+    var audioCtx = null, mediaSource = null;
+    try {
+      // Audio: route the video element through an AudioContext so the recording keeps sound.
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        mediaSource = audioCtx.createMediaElementSource(videoEl);
+        var dest = audioCtx.createMediaStreamDestination();
+        mediaSource.connect(dest);
+        var audioTrack = dest.stream.getAudioTracks()[0];
+      } catch (ae) { var audioTrack = null; }
+      var stream = canvas.captureStream(30);
+      if (audioTrack) stream.addTrack(audioTrack);
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      var stopped = new Promise(function (resolve) { recorder.onstop = resolve; });
+      var cancelled = false;
+      cancelBtn.onclick = function () { cancelled = true; videoEl.pause(); try { recorder.stop(); } catch (e) {} };
+      videoEl.currentTime = 0;
+      await waitSeeked();
+      await videoEl.play();
+      recorder.start(250);
+      var startMs = Date.now();
+      await new Promise(function (resolve) {
+        function frame() {
+          if (cancelled || videoEl.ended || videoEl.paused) { resolve(); return; }
+          var x = boxXAt(videoEl.currentTime);
+          ctx.drawImage(videoEl, x, 0, c.w, c.h, 0, 0, o.w, o.h);
+          // TEXT OVERLAY HOOK (planned advanced feature, not built yet): see drawCropPreview.
+          var p = duration > 0 ? videoEl.currentTime / duration : 0;
+          progressFill.style.width = Math.round(p * 100) + '%';
+          progressText.textContent = 'Exporting… ' + Math.round(p * 100) + '% (' +
+            videoEl.currentTime.toFixed(1) + 's of ' + duration.toFixed(1) + 's)';
+          requestAnimationFrame(frame);
+        }
+        videoEl.onended = function () { resolve(); };
+        requestAnimationFrame(frame);
+      });
+      videoEl.pause();
+      if (recorder.state !== 'inactive') recorder.stop();
+      await stopped;
+      if (cancelled) {
+        progressWrap.classList.remove('show');
+        progressText.textContent = 'Export cancelled.';
+        return;
+      }
+      outBlob = new Blob(chunks, { type: mime });
+      outMimeUsed = mime;
+      var ratioLabel = ratio() === 1 ? '1x1' : '9x16';
+      outName = srcName + '-' + ratioLabel + '.' + mimeExt(mime);
+      progressFill.style.width = '100%';
+      progressText.textContent = 'Done.';
+      showOk('Done. Exported as ' + mimeLabel(mime) + ', ' + o.w + ' x ' + o.h + ' px, ' +
+        fmtBytes(outBlob.size) + '. Your video never left your device.');
+      downloadBtn.classList.remove('hidden');
+      window.__cropLastExport = { mime: mime, w: o.w, h: o.h, bytes: outBlob.size };
+    } catch (err) {
+      showError('Export failed: ' + (err && err.message ? err.message : 'unknown error'));
+      progressWrap.classList.remove('show');
+    } finally {
+      exporting = false;
+      exportBtn.disabled = false;
+      cancelBtn.classList.add('hidden');
+      if (mediaSource) { try { mediaSource.disconnect(); } catch (e) {} }
+      if (audioCtx) { try { audioCtx.close(); } catch (e) {} }
+    }
+  });
+
+  downloadBtn.addEventListener('click', function () {
+    if (!outBlob) return;
+    var url = URL.createObjectURL(outBlob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = outName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  });
+
+  // Small test hook (read-only state for automated checks; not part of the UI).
+  window.__cropTest = function () {
+    return {
+      mode: mode(), ratio: ratio(), srcW: srcW, srcH: srcH, duration: duration,
+      cropW: cropDims().w, cropH: cropDims().h, outW: outDims().w, outH: outDims().h,
+      manualX: manualX, boxXNow: boxXAt(videoEl.currentTime || 0),
+      samples: samples, engineState: engineState,
+      lastExport: window.__cropLastExport || null
+    };
+  };
+</script>
+</body>
+</html>

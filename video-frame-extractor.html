@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Frame Extractor — Free Browser Tool for Music Channel Creators</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --accent:#0a6cff; --border:#e2e2e0; --warnbg:#fff4d6; --warn:#7a5200; --errbg:#fdecea; --err:#b00020; --ok:#0a7a2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  header { background:#111; color:#fff; padding:14px 20px; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  header .sub { color:#bbb; font-size:13px; margin-left:10px; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:26px; margin:8px 0 6px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  p { margin:8px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; margin-top:16px; }
+  .btn { display:inline-block; border:0; border-radius:8px; padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:disabled { background:#c7c7c4; cursor:not-allowed; }
+  .btn.secondary { background:#ececea; color:var(--text); }
+  .btn + .btn { margin-left:8px; }
+  fieldset { border:1px solid var(--border); border-radius:8px; margin:12px 0; padding:12px 14px; }
+  legend { font-weight:600; padding:0 6px; }
+  label.opt { display:block; margin:6px 0; }
+  label.opt.inline { display:inline-block; margin:4px 14px 4px 0; }
+  input[type="number"] { width:90px; padding:6px 8px; font-size:15px; border:1px solid #c9c9c6; border-radius:6px; }
+  input[type="range"] { vertical-align:middle; }
+  .info { background:#f2f2f0; border-radius:8px; padding:10px 12px; font-size:14px; margin-top:12px; }
+  .info b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .error { background:var(--errbg); color:var(--err); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .error.show { display:block; }
+  .ok { background:#e6f4ea; color:var(--ok); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:12px; display:none; }
+  .ok.show { display:block; }
+  .hidden { display:none !important; }
+  video { width:100%; max-height:360px; background:#000; border-radius:8px; margin-top:12px; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:14px; }
+  .thumb { border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#fff; }
+  .thumb img { display:block; width:100%; height:auto; }
+  .thumb label { display:flex; align-items:center; gap:6px; padding:6px 8px; font-size:13px; cursor:pointer; }
+  .thumb input { width:16px; height:16px; }
+  .status-line { font-size:14px; margin-top:10px; }
+  footer { margin-top:36px; font-size:13px; color:var(--muted); }
+  footer a { color:var(--muted); }
+</style>
+</head>
+<body>
+<header><a href="index.html">&larr; All tools</a><span class="sub">Free browser tools for music channel creators</span></header>
+<main>
+  <h1>Video Frame Extractor</h1>
+  <p>Pull still images out of a video — the first frame, the last frame, one frame every few seconds, or every frame. Great for thumbnails, cover art, and checking what a video actually looks like frame by frame. Everything runs in your browser; the video never leaves your device.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Step 1 — Choose a video</h2>
+    <input type="file" id="fileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+    <div class="info hidden" id="fileInfo"><b>Selected video</b><span id="fileInfoText">—</span></div>
+    <video id="videoEl" class="hidden" controls playsinline muted preload="auto"></video>
+    <div class="error" id="errorBox" role="alert"></div>
+
+    <div id="workArea" class="hidden">
+      <h2>Step 2 — What to extract</h2>
+      <fieldset>
+        <legend>Mode</legend>
+        <label class="opt"><input type="radio" name="mode" value="first" checked> First frame</label>
+        <label class="opt"><input type="radio" name="mode" value="last"> Last frame</label>
+        <label class="opt"><input type="radio" name="mode" value="firstlast"> First + last frame</label>
+        <label class="opt"><input type="radio" name="mode" value="everysec"> Every
+          <input type="number" id="everySec" min="0.1" max="3600" step="0.1" value="1"> seconds</label>
+        <label class="opt"><input type="radio" name="mode" value="everynth"> Every
+          <input type="number" id="everyNth" min="1" max="600" step="1" value="30">th frame <span class="muted">(plays the video through and captures as frames appear; slower)</span></label>
+        <label class="opt"><input type="radio" name="mode" value="all"> All frames <span class="muted">(plays the whole video through; capped at 300 frames)</span></label>
+      </fieldset>
+      <p class="muted">Frame extraction is capped at 300 frames per run. For long videos, use “every few seconds” instead of “all frames”.</p>
+
+      <h2>Step 3 — Output format</h2>
+      <fieldset>
+        <legend>Image format</legend>
+        <label class="opt inline"><input type="radio" name="format" value="png" checked> PNG (lossless)</label>
+        <label class="opt inline"><input type="radio" name="format" value="jpg"> JPG</label>
+        <span id="jpgQualityWrap" class="hidden">Quality:
+          <input type="range" id="jpgQuality" min="50" max="100" value="92"> <span id="jpgQualityVal">92</span></span>
+      </fieldset>
+
+      <button class="btn" id="extractBtn" type="button">Extract frames</button>
+      <p class="status-line" id="statusLine"></p>
+
+      <div id="resultsArea" class="hidden">
+        <h2>Extracted frames (<span id="frameCount">0</span>)</h2>
+        <p>
+          <button class="btn secondary" id="selectAllBtn" type="button">Select all</button>
+          <button class="btn secondary" id="clearBtn" type="button">Clear selection</button>
+        </p>
+        <div class="thumbs" id="thumbs"></div>
+        <p style="margin-top:16px;">
+          <button class="btn" id="zipBtn" type="button">Download selected as ZIP</button>
+          <button class="btn secondary" id="singleBtn" type="button">Download selected one by one</button>
+        </p>
+        <p class="muted">The ZIP is named <code>video-frames.zip</code> and contains only the frames you checked.</p>
+      </div>
+      <div class="ok" id="okBox"></div>
+    </div>
+  </div>
+
+  <div class="note"><strong>Honest limits.</strong> Frames are captured at the nearest seekable position the browser provides; exact frame accuracy is not guaranteed, especially for “every Nth frame” and “all frames”, which depend on how the browser plays the video. Very long videos can take a long time to play through, and the 300-frame cap keeps the browser from running out of memory.</div>
+
+  <footer>
+    <p>100% client-side: your files never leave your device. No account, no upload, no watermark.</p>
+    <p><a href="index.html">All tools</a> &middot; <a href="https://tsfanatic.gumroad.com">Music Channel Packs on Gumroad</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var MAX_FRAMES = 300;
+
+  var fileInput = document.getElementById('fileInput');
+  var fileInfo = document.getElementById('fileInfo');
+  var fileInfoText = document.getElementById('fileInfoText');
+  var videoEl = document.getElementById('videoEl');
+  var errorBox = document.getElementById('errorBox');
+  var workArea = document.getElementById('workArea');
+  var extractBtn = document.getElementById('extractBtn');
+  var statusLine = document.getElementById('statusLine');
+  var resultsArea = document.getElementById('resultsArea');
+  var frameCountEl = document.getElementById('frameCount');
+  var thumbsEl = document.getElementById('thumbs');
+  var okBox = document.getElementById('okBox');
+  var jpgQualityWrap = document.getElementById('jpgQualityWrap');
+  var jpgQuality = document.getElementById('jpgQuality');
+  var jpgQualityVal = document.getElementById('jpgQualityVal');
+
+  var selectedFile = null;
+  var srcName = 'video';
+  var duration = 0, srcW = 0, srcH = 0;
+  var frames = []; // {label, time, blob, url}
+  var extracting = false;
+  var objectUrl = null;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.classList.remove('show');
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function fmtTime(sec) {
+    sec = Math.round(sec);
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function fmtStamp(t) {
+    return t.toFixed(2) + 's';
+  }
+  function outFormat() {
+    return document.querySelector('input[name="format"]:checked').value;
+  }
+  function outExt() {
+    return outFormat() === 'jpg' ? 'jpg' : 'png';
+  }
+  function outMime() {
+    return outFormat() === 'jpg' ? 'image/jpeg' : 'image/png';
+  }
+  function frameFileName(i, f) {
+    var n = String(i + 1).padStart(3, '0');
+    return srcName + '-frame-' + n + '-' + fmtStamp(f.time) + '.' + outExt();
+  }
+
+  fileInput.addEventListener('change', function () {
+    clearError();
+    okBox.classList.remove('show');
+    resultsArea.classList.add('hidden');
+    frames = [];
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (!/^(video\/mp4|video\/webm|video\/quicktime|video\/x-matroska)$/.test(file.type) &&
+        !/\.(mp4|webm|mov|mkv)$/i.test(file.name)) {
+      showError('Unsupported file type. Please choose an MP4, WebM, or MOV video.');
+      fileInput.value = '';
+      return;
+    }
+    selectedFile = file;
+    srcName = file.name.replace(/\.[^.]+$/, '') || 'video';
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    videoEl.src = objectUrl;
+    videoEl.classList.remove('hidden');
+    videoEl.onloadedmetadata = function () {
+      duration = videoEl.duration;
+      srcW = videoEl.videoWidth;
+      srcH = videoEl.videoHeight;
+      fileInfoText.textContent = file.name + ' · ' + fmtBytes(file.size) +
+        (srcW ? ' · ' + srcW + ' x ' + srcH + ' px' : '') +
+        (isFinite(duration) && duration > 0 ? ' · ' + fmtTime(duration) : '');
+      fileInfo.classList.remove('hidden');
+      workArea.classList.remove('hidden');
+    };
+    videoEl.onerror = function () {
+      showError('Could not load this video in your browser. It may use a codec your browser does not support — try an MP4 (H.264) file.');
+    };
+  });
+
+  var formatRadios = document.querySelectorAll('input[name="format"]');
+  for (var i = 0; i < formatRadios.length; i++) {
+    formatRadios[i].addEventListener('change', function () {
+      jpgQualityWrap.classList.toggle('hidden', outFormat() !== 'jpg');
+    });
+  }
+  jpgQuality.addEventListener('input', function () { jpgQualityVal.textContent = jpgQuality.value; });
+
+  function waitSeeked() {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var onOk = function () { if (!done) { done = true; cleanup(); resolve(); } };
+      var onErr = function () { if (!done) { done = true; cleanup(); reject(new Error('seek failed')); } };
+      var timer = setTimeout(function () { if (!done) { done = true; cleanup(); reject(new Error('seek timed out')); } }, 10000);
+      function cleanup() {
+        clearTimeout(timer);
+        videoEl.removeEventListener('seeked', onOk);
+        videoEl.removeEventListener('error', onErr);
+      }
+      videoEl.addEventListener('seeked', onOk);
+      videoEl.addEventListener('error', onErr);
+    });
+  }
+
+  function captureCurrent(label, time) {
+    return new Promise(function (resolve) {
+      var canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0);
+      var q = outFormat() === 'jpg' ? parseInt(jpgQuality.value, 10) / 100 : undefined;
+      canvas.toBlob(function (blob) {
+        if (!blob) { resolve(null); return; }
+        resolve({ label: label, time: time, blob: blob, url: URL.createObjectURL(blob) });
+      }, outMime(), q);
+    });
+  }
+
+  async function seekAndCapture(time, label) {
+    videoEl.currentTime = Math.max(0, Math.min(time, Math.max(0, duration - 0.01)));
+    await waitSeeked();
+    return captureCurrent(label, videoEl.currentTime);
+  }
+
+  async function extractSeekBased(times) {
+    var out = [];
+    for (var i = 0; i < times.length && out.length < MAX_FRAMES; i++) {
+      statusLine.textContent = 'Extracting frame ' + (i + 1) + ' of ' + times.length + '…';
+      try {
+        var f = await seekAndCapture(times[i], fmtStamp(times[i]));
+        if (f) out.push(f);
+      } catch (e) { /* skip a frame that fails to seek */ }
+      await new Promise(function (r) { setTimeout(r, 30); });
+    }
+    return out;
+  }
+
+  // Playback capture for "every Nth frame" and "all frames": play the video and
+  // grab frames as the browser presents them via requestVideoFrameCallback.
+  function extractPlayback(nth) {
+    return new Promise(function (resolve) {
+      var out = [];
+      var count = 0;
+      var finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        videoEl.pause();
+        videoEl.removeEventListener('ended', onEnded);
+        resolve(out);
+      }
+      function onEnded() { finish(); }
+      videoEl.addEventListener('ended', onEnded);
+      videoEl.currentTime = 0;
+      videoEl.play().catch(function () { finish(); });
+      var safety = setTimeout(finish, (duration + 10) * 1000 + 5000);
+      function onFrame() {
+        if (finished) return;
+        count++;
+        if (count % nth === 0 && out.length < MAX_FRAMES) {
+          var f = null;
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = videoEl.videoWidth;
+            canvas.height = videoEl.videoHeight;
+            canvas.getContext('2d').drawImage(videoEl, 0, 0);
+            var q = outFormat() === 'jpg' ? parseInt(jpgQuality.value, 10) / 100 : undefined;
+            var dataUrl = canvas.toDataURL(outMime(), q);
+            // Convert data URL to blob synchronously to keep capture in order.
+            var parts = dataUrl.split(',');
+            var bin = atob(parts[1]);
+            var arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            var blob = new Blob([arr], { type: outMime() });
+            f = { label: 'frame ' + count, time: videoEl.currentTime, blob: blob, url: URL.createObjectURL(blob) };
+          } catch (e) { f = null; }
+          if (f) out.push(f);
+          statusLine.textContent = 'Capturing… ' + out.length + ' frames saved (' + count + ' shown).';
+        }
+        if (out.length >= MAX_FRAMES) { clearTimeout(safety); finish(); return; }
+        if (!videoEl.ended && !videoEl.paused) {
+          videoEl.requestVideoFrameCallback(onFrame);
+        } else {
+          clearTimeout(safety); finish();
+        }
+      }
+      if ('requestVideoFrameCallback' in videoEl) {
+        videoEl.requestVideoFrameCallback(onFrame);
+      } else {
+        // Fallback: sample by time while playing.
+        var iv = setInterval(function () {
+          if (videoEl.ended || videoEl.paused || out.length >= MAX_FRAMES) { clearInterval(iv); clearTimeout(safety); finish(); return; }
+          count++;
+          if (count % nth === 0) {
+            var canvas2 = document.createElement('canvas');
+            canvas2.width = videoEl.videoWidth;
+            canvas2.height = videoEl.videoHeight;
+            canvas2.getContext('2d').drawImage(videoEl, 0, 0);
+            canvas2.toBlob(function (blob) {
+              if (blob) out.push({ label: 'frame ' + count, time: videoEl.currentTime, blob: blob, url: URL.createObjectURL(blob) });
+            }, outMime());
+          }
+        }, 100);
+      }
+    });
+  }
+
+  extractBtn.addEventListener('click', async function () {
+    if (!selectedFile || extracting) return;
+    if (!isFinite(duration) || duration <= 0) {
+      showError('Could not read this video’s length. Try an MP4 (H.264) file.');
+      return;
+    }
+    if (typeof JSZip === 'undefined') {
+      showError('The ZIP library failed to load (JSZip from the CDN). Check your internet connection and reload the page.');
+      return;
+    }
+    extracting = true;
+    extractBtn.disabled = true;
+    clearError();
+    okBox.classList.remove('show');
+    resultsArea.classList.add('hidden');
+    thumbsEl.innerHTML = '';
+    frames = [];
+    var mode = document.querySelector('input[name="mode"]:checked').value;
+    try {
+      if (mode === 'first') {
+        frames = await extractSeekBased([0]);
+      } else if (mode === 'last') {
+        frames = await extractSeekBased([Math.max(0, duration - 0.05)]);
+      } else if (mode === 'firstlast') {
+        frames = await extractSeekBased([0, Math.max(0, duration - 0.05)]);
+      } else if (mode === 'everysec') {
+        var step = parseFloat(document.getElementById('everySec').value);
+        if (!step || step < 0.1) step = 1;
+        var times = [];
+        for (var t = 0; t < duration; t += step) times.push(t);
+        if (times.length > MAX_FRAMES) {
+          statusLine.textContent = 'That would be ' + times.length + ' frames — capped at ' + MAX_FRAMES + '.';
+        }
+        frames = await extractSeekBased(times.slice(0, MAX_FRAMES));
+      } else if (mode === 'everynth') {
+        var nth = parseInt(document.getElementById('everyNth').value, 10);
+        if (!nth || nth < 1) nth = 30;
+        statusLine.textContent = 'Playing the video through to capture every ' + nth + 'th frame…';
+        frames = await extractPlayback(nth);
+      } else if (mode === 'all') {
+        statusLine.textContent = 'Playing the whole video through to capture every frame (max ' + MAX_FRAMES + ')…';
+        frames = await extractPlayback(1);
+      }
+      renderResults();
+      if (frames.length) {
+        statusLine.textContent = '';
+        okBox.textContent = 'Done — ' + frames.length + ' frame' + (frames.length === 1 ? '' : 's') +
+          ' extracted at ' + srcW + ' x ' + srcH + ' px. Check the ones you want, then download as a ZIP or one by one.';
+        okBox.classList.add('show');
+      } else {
+        showError('No frames could be extracted from this video. Try an MP4 (H.264) file.');
+      }
+    } catch (e) {
+      showError('Extraction failed: ' + (e && e.message ? e.message : 'unknown error'));
+    } finally {
+      extracting = false;
+      extractBtn.disabled = false;
+    }
+  });
+
+  function renderResults() {
+    thumbsEl.innerHTML = '';
+    for (var i = 0; i < frames.length; i++) {
+      (function (f, idx) {
+        var div = document.createElement('div');
+        div.className = 'thumb';
+        var img = document.createElement('img');
+        img.src = f.url;
+        img.alt = 'Frame ' + (idx + 1) + ' at ' + fmtStamp(f.time);
+        var label = document.createElement('label');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.dataset.index = idx;
+        var span = document.createElement('span');
+        span.textContent = 'Frame ' + (idx + 1) + ' · ' + fmtStamp(f.time) + ' · ' + fmtBytes(f.blob.size);
+        label.appendChild(cb);
+        label.appendChild(span);
+        div.appendChild(img);
+        div.appendChild(label);
+        thumbsEl.appendChild(div);
+      })(frames[i], i);
+    }
+    frameCountEl.textContent = frames.length;
+    resultsArea.classList.remove('hidden');
+  }
+
+  function selectedFrames() {
+    var out = [];
+    var boxes = thumbsEl.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked) out.push(frames[parseInt(boxes[i].dataset.index, 10)]);
+    }
+    return out;
+  }
+
+  document.getElementById('selectAllBtn').addEventListener('click', function () {
+    var boxes = thumbsEl.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = true;
+  });
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    var boxes = thumbsEl.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
+  });
+
+  document.getElementById('zipBtn').addEventListener('click', async function () {
+    var sel = selectedFrames();
+    if (!sel.length) { showError('No frames selected. Check at least one frame first.'); return; }
+    if (typeof JSZip === 'undefined') {
+      showError('The ZIP library failed to load (JSZip from the CDN). Check your internet connection and reload the page.');
+      return;
+    }
+    statusLine.textContent = 'Building ZIP…';
+    try {
+      var zip = new JSZip();
+      for (var i = 0; i < sel.length; i++) zip.file(frameFileName(i, sel[i]), sel[i].blob);
+      var blob = await zip.generateAsync({ type: 'blob' }, function (meta) {
+        statusLine.textContent = 'Building ZIP… ' + Math.round(meta.percent) + '%';
+      });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'video-frames.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      statusLine.textContent = 'ZIP downloaded (' + fmtBytes(blob.size) + ', ' + sel.length + ' frames).';
+    } catch (e) {
+      showError('Could not build the ZIP file. Please try again.');
+    }
+  });
+
+  document.getElementById('singleBtn').addEventListener('click', async function () {
+    var sel = selectedFrames();
+    if (!sel.length) { showError('No frames selected. Check at least one frame first.'); return; }
+    statusLine.textContent = 'Downloading ' + sel.length + ' file(s)… (your browser may ask permission for multiple downloads)';
+    for (var i = 0; i < sel.length; i++) {
+      var url = URL.createObjectURL(sel[i].blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = frameFileName(i, sel[i]);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function (u) { URL.revokeObjectURL(u); }, 10000, url);
+      await new Promise(function (r) { setTimeout(r, 350); });
+    }
+    statusLine.textContent = 'Downloaded ' + sel.length + ' file(s).';
+  });
+})();
+</script>
+</body>
+</html>
